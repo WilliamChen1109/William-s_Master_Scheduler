@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>碩士研究與課程排程</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+  :root{
+    --bg:#0e1016; --card:#181b23; --line:#2a2f3a; --text:#e6e8ee; --muted:#8b94a6;
+    --primary:#5b8cff; --primary-d:#3f70e8; --green:#22c55e; --amber:#f59e0b;
+    --red:#f87171; --purple:#a78bfa; --radius:12px; --shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
+  header h1{font-size:17px;margin:0;font-weight:700}
+  header .spacer{flex:1}
+  .tabs{display:flex;gap:4px;background:var(--card);padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:51px;z-index:19}
+  .tab{padding:11px 14px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+  main{max-width:1000px;margin:0 auto;padding:20px}
+  .view{display:none} .view.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 12px}
+  .grid{display:grid;gap:14px}
+  .grid.c2{grid-template-columns:1fr 1fr}
+  .grid.c4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:720px){.grid.c2,.grid.c4{grid-template-columns:1fr}}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .stat .n{font-size:26px;font-weight:700} .stat .l{color:var(--muted);font-size:12px;margin-top:2px}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px}
+  .btn{background:var(--primary);color:#fff} .btn:hover{background:var(--primary-d)}
+  .btn-ghost{background:transparent;color:var(--primary);border:1px solid var(--line)}
+  .btn-sm{padding:4px 9px;font-size:12px}
+  .btn-danger{background:transparent;color:var(--red)}
+  input,select,textarea{font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#0e1016;color:var(--text)}
+  input::placeholder,textarea::placeholder{color:#5b6373}
+  input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.7)}
+  textarea{resize:vertical;min-height:60px}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .field{flex:1;min-width:130px;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .t-course{background:#e8f0fe;color:#1a56db}
+  .t-research{background:#f3e8ff;color:#7c3aed}
+  .t-todo{background:#dcfce7;color:#15803d}
+  .t-exam{background:#fee2e2;color:#b91c1c}
+  .due-soon{color:var(--amber);font-weight:700} .due-over{color:var(--red);font-weight:700}
+  .done{text-decoration:line-through;color:var(--muted)}
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .modal-bg.active{display:flex}
+  .modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:460px}
+  .modal h3{margin:0 0 14px}
+  .empty{color:var(--muted);text-align:center;padding:24px;font-size:13px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+  .progress > i{display:block;height:100%;background:var(--green)}
+  .check{width:16px;height:16px;cursor:pointer}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal .h{font-size:11px;color:var(--muted);text-align:center;font-weight:700;padding:4px}
+  .cal .day{min-height:74px;border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px;background:#11141b}
+  .cal .day.other{background:#0c0e13;color:#4a5160}
+  .cal .day.today{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+  .cal .ev{display:block;border-radius:4px;padding:1px 4px;margin-top:2px;color:#fff;font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .muted{color:var(--muted)} .hint{font-size:12px;color:var(--muted);line-height:1.5}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  a{color:var(--primary)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎓 碩士研究與課程排程</h1>
+  <div class="spacer"></div>
+  <span id="clock" class="muted" style="font-size:12px"></span>
+</header>
+<div class="tabs" id="tabs">
+  <div class="tab active" data-v="dash">總覽</div>
+  <div class="tab" data-v="course">課程</div>
+  <div class="tab" data-v="research">研究</div>
+  <div class="tab" data-v="todo">待辦</div>
+  <div class="tab" data-v="cal">行事曆</div>
+  <div class="tab" data-v="settings">設定</div>
+</div>
+<main>
+  <!-- DASHBOARD -->
+  <section class="view active" id="v-dash">
+    <div class="grid c4" id="stats"></div>
+    <div class="card">
+      <h2>學分進度</h2>
+      <div id="creditBar"></div>
+    </div>
+    <div class="grid c2">
+      <div class="card"><h2>今日</h2><div id="today"></div></div>
+      <div class="card"><h2>未來 7 天</h2><div id="week"></div></div>
+    </div>
+    <div class="card"><h2>⚠️ 已逾期</h2><div id="overdue"></div></div>
+  </section>
+
+  <!-- COURSES -->
+  <section class="view" id="v-course">
+    <div class="card">
+      <div class="flex-between"><h2>課程</h2><button class="btn btn-sm" onclick="openCourse()">+ 新增課程</button></div>
+      <div id="courseList"></div>
+    </div>
+    <div class="card">
+      <div class="flex-between"><h2>作業 / 考試</h2><button class="btn btn-sm" onclick="openCItem()">+ 新增</button></div>
+      <div id="citemList"></div>
+    </div>
+  </section>
+
+  <!-- RESEARCH -->
+  <section class="view" id="v-research">
+    <div class="card">
+      <h2>📓 每日研究進度</h2>
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="max-width:150px;margin-bottom:0"><label>日期</label><input type="date" id="logDate"></div>
+        <div class="field" style="flex:2;margin-bottom:0"><label>今天做了什麼 / 卡在哪</label><textarea id="logText" placeholder="例：跑完 layout DRC，發現 metal spacing 違規，明天改 routing…"></textarea></div>
+        <button class="btn" onclick="addLog()">記錄</button>
+      </div>
+      <div id="logList" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <div class="flex-between"><h2>研究里程碑</h2><button class="btn btn-sm" onclick="openMile()">+ 新增里程碑</button></div>
+      <div id="mileList"></div>
+    </div>
+    <div class="card">
+      <div class="flex-between"><h2>與指導教授 Meeting</h2><button class="btn btn-sm" onclick="openMeet()">+ 新增記錄</button></div>
+      <div id="meetList"></div>
+    </div>
+    <div class="card">
+      <div class="flex-between"><h2>文獻 / 論文</h2><button class="btn btn-sm" onclick="openPaper()">+ 新增文獻</button></div>
+      <div id="paperList"></div>
+    </div>
+  </section>
+
+  <!-- TODO -->
+  <section class="view" id="v-todo">
+    <div class="card">
+      <div class="flex-between"><h2>待辦事項</h2><button class="btn btn-sm" onclick="openTodo()">+ 新增待辦</button></div>
+      <div id="todoList"></div>
+    </div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section class="view" id="v-cal">
+    <div class="card">
+      <div class="flex-between">
+        <h2 id="calTitle"></h2>
+        <div><button class="btn-ghost btn-sm" onclick="calMove(-1)">‹</button>
+        <button class="btn-ghost btn-sm" onclick="calToday()">今天</button>
+        <button class="btn-ghost btn-sm" onclick="calMove(1)">›</button></div>
+      </div>
+      <div class="cal" id="calGrid" style="margin-top:12px"></div>
+      <div style="margin-top:10px" class="row">
+        <span class="pill"><span class="tag t-course">課程/作業</span></span>
+        <span class="pill"><span class="tag t-exam">考試</span></span>
+        <span class="pill"><span class="tag t-research">研究</span></span>
+        <span class="pill"><span class="tag t-todo">待辦</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-settings">
+    <div class="card">
+      <h2>提醒設定</h2>
+      <div class="row">
+        <div class="field" style="max-width:160px">
+          <label>提前幾天提醒</label>
+          <input type="number" id="leadDays" min="0" max="30" value="3">
+        </div>
+        <div class="field" style="max-width:160px">
+          <label>畢業學分門檻</label>
+          <input type="number" id="creditGoal" min="1" max="100" value="32">
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="reqNotify()">啟用瀏覽器通知</button>
+      <span id="notifyState" class="hint"></span>
+    </div>
+    <div class="card">
+      <h2>Google Chat 通知</h2>
+      <div class="field">
+        <label>Incoming Webhook URL</label>
+        <input id="chatHook" placeholder="https://chat.googleapis.com/v1/spaces/.../messages?key=...">
+      </div>
+      <button class="btn btn-sm" onclick="testHook()">傳送測試訊息</button>
+      <span id="hookState" class="hint"></span>
+      <p class="hint" style="margin-top:12px">
+        ⚠️ 說明：這是純前端網頁，只能<b>主動推送</b>到期提醒到你的 Google Chat 空間
+        （需在 Google Chat 空間建立 Incoming Webhook 並貼上網址）。<br>
+        若要「收到別人在 Chat 的訊息時通知我」，那是<b>反向</b>流程，需要後端 Bot + Pub/Sub，純網頁做不到。
+        瀏覽器也可能因 CORS 擋下直接送出；若測試失敗，我可以另外幫你搭一個小型後端。
+      </p>
+    </div>
+    <div class="card">
+      <h2>☁️ 雲端同步（Google Drive）</h2>
+      <div class="field"><label>OAuth Client ID</label>
+        <input id="gClientId" placeholder="xxxxxx.apps.googleusercontent.com"></div>
+      <button class="btn btn-sm" onclick="connectDrive()">連接 / 立即同步</button>
+      <span id="driveState" class="hint"></span>
+      <p class="hint" style="margin-top:10px">用 Google 登入後，資料會存到你自己的 Google Drive（App 專用隱藏資料夾，只有這個 App 看得到）。手機與電腦打開同一網址、用同一 Google 帳號登入，就會看到同一份資料。設定 Client ID 的步驟見 SETUP 文件。</p>
+    </div>
+    <div class="card">
+      <h2>Google Calendar</h2>
+      <p class="hint">把所有有日期的項目（作業、考試、里程碑、待辦）匯出成 .ics，到 Google 日曆 →「設定 → 匯入與匯出」即可一次匯入，手機就會收到原生提醒。</p>
+      <button class="btn btn-sm" style="margin-top:8px" onclick="exportICS()">匯出 .ics</button>
+      <p class="hint" style="margin-top:10px">想要每次新增自動雙向同步、不用手動匯入？我（Claude）這邊已可連接 Google Calendar 連接器，跟我說一聲就能幫你定期把項目寫進日曆。</p>
+    </div>
+    <div class="card">
+      <h2>資料</h2>
+      <p class="hint">所有資料儲存在這台電腦的瀏覽器中（localStorage）。建議定期匯出備份。</p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn-ghost btn-sm" onclick="exportData()">匯出 JSON</button>
+        <button class="btn-ghost btn-sm" onclick="document.getElementById('importFile').click()">匯入 JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+        <button class="btn-danger btn-sm" onclick="if(confirm('確定清除全部資料？'))clearAll()">清除全部</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- generic modal -->
+<div class="modal-bg" id="modalBg"><div class="modal"><h3 id="modalTitle"></h3><div id="modalBody"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="btn-ghost" onclick="closeModal()">取消</button>
+    <button class="btn" id="modalSave">儲存</button>
+  </div></div></div>
+
+<script>
+// ---------- storage ----------
+const KEY='msa_data_v1';
+const blank={courses:[],citems:[],miles:[],meets:[],papers:[],todos:[],logs:[],_updatedAt:0,settings:{leadDays:3,chatHook:'',creditGoal:32,clientId:''}};
+let D=load();
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));return d?{...blank,...d,settings:{...blank.settings,...(d.settings||{})}}:structuredClone(blank);}catch(e){return structuredClone(blank);}}
+function save(){D._updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(D));renderAll();schedulePush();}
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+// ---------- date helpers ----------
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d;};
+const parse=s=>s?new Date(s+'T00:00:00'):null;
+const fmt=d=>d?`${d.getMonth()+1}/${d.getDate()}`:'';
+const iso=d=>d.toISOString().slice(0,10);
+function daysLeft(s){if(!s)return null;return Math.round((parse(s)-today())/864e5);}
+function dueLabel(s){const n=daysLeft(s);if(n===null)return '';if(n<0)return `<span class="due-over">逾期 ${-n} 天</span>`;if(n===0)return `<span class="due-soon">今天</span>`;if(n<=D.settings.leadDays)return `<span class="due-soon">${n} 天後</span>`;return `<span class="muted">${n} 天後</span>`;}
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');document.getElementById('v-'+t.dataset.v).classList.add('active');
+});
+
+// ---------- modal builder ----------
+function modal(title,fields,onsave,init={}){
+  document.getElementById('modalTitle').textContent=title;
+  const body=document.getElementById('modalBody');body.innerHTML='';
+  fields.forEach(f=>{
+    const w=document.createElement('div');w.className='field';
+    let ctrl;
+    if(f.type==='select'){ctrl=`<select id="m_${f.k}">${f.opts.map(o=>`<option ${init[f.k]===o?'selected':''}>${o}</option>`).join('')}</select>`;}
+    else if(f.type==='textarea'){ctrl=`<textarea id="m_${f.k}">${init[f.k]||''}</textarea>`;}
+    else{ctrl=`<input type="${f.type||'text'}" id="m_${f.k}" value="${init[f.k]??''}" placeholder="${f.ph||''}">`;}
+    w.innerHTML=`<label>${f.label}</label>${ctrl}`;body.appendChild(w);
+  });
+  document.getElementById('modalSave').onclick=()=>{
+    const v={};fields.forEach(f=>v[f.k]=document.getElementById('m_'+f.k).value.trim());
+    onsave(v);closeModal();
+  };
+  document.getElementById('modalBg').classList.add('active');
+}
+function closeModal(){document.getElementById('modalBg').classList.remove('active');}
+document.getElementById('modalBg').onclick=e=>{if(e.target.id==='modalBg')closeModal();};
+
+// ---------- COURSES ----------
+function openCourse(c={}){modal(c.id?'編輯課程':'新增課程',[
+  {k:'name',label:'課程名稱'},{k:'code',label:'課號',ph:'選填'},
+  {k:'credits',label:'學分',type:'number'},{k:'semester',label:'學期',ph:'例 114-1'},
+  {k:'status',label:'狀態',type:'select',opts:['進行中','已修畢','預計修']},
+  {k:'grade',label:'成績',ph:'例 A / 90，選填'}
+],v=>{if(c.id){Object.assign(c,v);}else{D.courses.push({id:uid(),...v});}save();},c);}
+function renderCourses(){
+  const el=document.getElementById('courseList');
+  if(!D.courses.length){el.innerHTML='<div class="empty">尚無課程</div>';return;}
+  el.innerHTML=`<table><tr><th>課程</th><th>學分</th><th>學期</th><th>狀態</th><th>成績</th><th></th></tr>`+
+    D.courses.map(c=>`<tr><td><b>${c.name}</b> <span class="muted">${c.code||''}</span></td>
+    <td>${c.credits||'-'}</td><td>${c.semester||'-'}</td><td>${c.status||'-'}</td><td>${c.grade||'-'}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick='editCourse("${c.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("courses","${c.id}")'>刪</button></td></tr>`).join('')+`</table>`;
+}
+function editCourse(id){openCourse(D.courses.find(c=>c.id===id));}
+
+// course items (assignment/exam)
+function openCItem(it={}){modal(it.id?'編輯項目':'新增作業/考試',[
+  {k:'title',label:'名稱'},
+  {k:'course',label:'所屬課程',type:'select',opts:['(無)',...D.courses.map(c=>c.name)]},
+  {k:'kind',label:'類型',type:'select',opts:['作業','考試','報告','其他']},
+  {k:'due',label:'截止日',type:'date'},
+  {k:'done',label:'完成',type:'select',opts:['否','是']}
+],v=>{v.done=v.done==='是';if(it.id){Object.assign(it,v);}else{D.citems.push({id:uid(),...v});}save();},
+{...it,done:it.done?'是':'否'});}
+function renderCItems(){
+  const el=document.getElementById('citemList');
+  const arr=[...D.citems].sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+  if(!arr.length){el.innerHTML='<div class="empty">尚無作業或考試</div>';return;}
+  el.innerHTML=`<table><tr><th></th><th>名稱</th><th>課程</th><th>類型</th><th>截止</th><th></th></tr>`+
+    arr.map(it=>`<tr><td><input class="check" type="checkbox" ${it.done?'checked':''} onchange='toggleCItem("${it.id}")'></td>
+    <td class="${it.done?'done':''}">${it.title}</td><td class="muted">${it.course&&it.course!=='(無)'?it.course:'-'}</td>
+    <td><span class="tag ${it.kind==='考試'?'t-exam':'t-course'}">${it.kind}</span></td>
+    <td>${fmt(parse(it.due))} ${it.done?'':dueLabel(it.due)}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick='editCItem("${it.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("citems","${it.id}")'>刪</button></td></tr>`).join('')+`</table>`;
+}
+function toggleCItem(id){const it=D.citems.find(x=>x.id===id);it.done=!it.done;save();}
+function editCItem(id){openCItem(D.citems.find(x=>x.id===id));}
+
+// ---------- RESEARCH ----------
+function openMile(m={}){modal(m.id?'編輯里程碑':'新增里程碑',[
+  {k:'title',label:'名稱'},
+  {k:'phase',label:'階段',type:'select',opts:['Proposal','文獻回顧','實驗/開發','資料分析','論文寫作','投稿','口試','其他']},
+  {k:'due',label:'目標日期',type:'date'},
+  {k:'status',label:'狀態',type:'select',opts:['未開始','進行中','已完成']}
+],v=>{if(m.id){Object.assign(m,v);}else{D.miles.push({id:uid(),...v});}save();},m);}
+function renderMiles(){
+  const el=document.getElementById('mileList');
+  const arr=[...D.miles].sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+  if(!arr.length){el.innerHTML='<div class="empty">尚無里程碑</div>';return;}
+  el.innerHTML=`<table><tr><th>里程碑</th><th>階段</th><th>目標日</th><th>狀態</th><th></th></tr>`+
+    arr.map(m=>`<tr><td><b>${m.title}</b></td><td><span class="tag t-research">${m.phase}</span></td>
+    <td>${fmt(parse(m.due))} ${m.status==='已完成'?'':dueLabel(m.due)}</td><td>${m.status}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick='editMile("${m.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("miles","${m.id}")'>刪</button></td></tr>`).join('')+`</table>`;
+}
+function editMile(id){openMile(D.miles.find(x=>x.id===id));}
+
+function openMeet(m={}){modal(m.id?'編輯記錄':'新增 Meeting 記錄',[
+  {k:'date',label:'日期',type:'date'},
+  {k:'topic',label:'主題'},
+  {k:'notes',label:'討論摘要',type:'textarea'},
+  {k:'actions',label:'待辦/下一步',type:'textarea'}
+],v=>{if(m.id){Object.assign(m,v);}else{D.meets.push({id:uid(),...v});}save();},m);}
+function renderMeets(){
+  const el=document.getElementById('meetList');
+  const arr=[...D.meets].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(!arr.length){el.innerHTML='<div class="empty">尚無記錄</div>';return;}
+  el.innerHTML=arr.map(m=>`<div style="border-bottom:1px solid var(--line);padding:10px 0">
+    <div class="flex-between"><b>${m.topic||'(無主題)'}</b><span class="muted">${m.date||''}
+    <button class="btn-ghost btn-sm" onclick='editMeet("${m.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("meets","${m.id}")'>刪</button></span></div>
+    ${m.notes?`<div class="hint" style="margin-top:4px;white-space:pre-wrap">${m.notes}</div>`:''}
+    ${m.actions?`<div class="hint" style="margin-top:4px;white-space:pre-wrap">▶ ${m.actions}</div>`:''}</div>`).join('');
+}
+function editMeet(id){openMeet(D.meets.find(x=>x.id===id));}
+
+function openPaper(p={}){modal(p.id?'編輯文獻':'新增文獻',[
+  {k:'title',label:'標題'},{k:'authors',label:'作者/來源',ph:'選填'},
+  {k:'status',label:'狀態',type:'select',opts:['待讀','閱讀中','已讀']},
+  {k:'link',label:'連結',ph:'選填'},{k:'notes',label:'筆記',type:'textarea'}
+],v=>{if(p.id){Object.assign(p,v);}else{D.papers.push({id:uid(),...v});}save();},p);}
+function renderPapers(){
+  const el=document.getElementById('paperList');
+  if(!D.papers.length){el.innerHTML='<div class="empty">尚無文獻</div>';return;}
+  el.innerHTML=`<table><tr><th>標題</th><th>來源</th><th>狀態</th><th></th></tr>`+
+    D.papers.map(p=>`<tr><td><b>${p.link?`<a href="${p.link}" target="_blank">${p.title}</a>`:p.title}</b>
+    ${p.notes?`<div class="hint">${p.notes}</div>`:''}</td>
+    <td class="muted">${p.authors||'-'}</td><td>${p.status}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick='editPaper("${p.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("papers","${p.id}")'>刪</button></td></tr>`).join('')+`</table>`;
+}
+function editPaper(id){openPaper(D.papers.find(x=>x.id===id));}
+
+// ---------- DAILY RESEARCH LOG ----------
+function addLog(){
+  const date=document.getElementById('logDate').value||iso(today());
+  const text=document.getElementById('logText').value.trim();
+  if(!text){document.getElementById('logText').focus();return;}
+  D.logs.push({id:uid(),date,text});document.getElementById('logText').value='';save();
+}
+function renderLogs(){
+  const el=document.getElementById('logList');
+  if(!D.logs||!D.logs.length){el.innerHTML='<div class="empty">尚無紀錄，從今天開始吧</div>';return;}
+  const arr=[...D.logs].sort((a,b)=>b.date.localeCompare(a.date));
+  el.innerHTML=arr.map(l=>`<div style="border-left:3px solid var(--purple);padding:4px 0 8px 12px;margin-bottom:10px">
+    <div class="flex-between"><b>${l.date}</b>
+    <button class="btn-danger btn-sm" onclick='del("logs","${l.id}")'>刪</button></div>
+    <div style="white-space:pre-wrap;margin-top:2px">${l.text.replace(/</g,'&lt;')}</div></div>`).join('');
+}
+
+// ---------- TODO ----------
+function openTodo(t={}){modal(t.id?'編輯待辦':'新增待辦',[
+  {k:'title',label:'內容'},{k:'due',label:'到期日',type:'date'},
+  {k:'priority',label:'優先',type:'select',opts:['中','高','低']},
+  {k:'cat',label:'分類',type:'select',opts:['一般','課程','研究','行政','個人']}
+],v=>{if(t.id){Object.assign(t,v);}else{D.todos.push({id:uid(),done:false,...v});}save();},t);}
+function renderTodos(){
+  const el=document.getElementById('todoList');
+  const arr=[...D.todos].sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
+  if(!arr.length){el.innerHTML='<div class="empty">尚無待辦</div>';return;}
+  el.innerHTML=`<table>`+arr.map(t=>`<tr><td style="width:24px"><input class="check" type="checkbox" ${t.done?'checked':''} onchange='toggleTodo("${t.id}")'></td>
+    <td class="${t.done?'done':''}"><b>${t.title}</b> ${t.priority==='高'?'<span class="tag t-exam">高</span>':''}
+    <span class="muted">· ${t.cat}</span></td>
+    <td>${t.due?fmt(parse(t.due)):''} ${t.done?'':dueLabel(t.due)}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick='editTodo("${t.id}")'>編輯</button>
+    <button class="btn-danger btn-sm" onclick='del("todos","${t.id}")'>刪</button></td></tr>`).join('')+`</table>`;
+}
+function toggleTodo(id){const t=D.todos.find(x=>x.id===id);t.done=!t.done;save();}
+function editTodo(id){openTodo(D.todos.find(x=>x.id===id));}
+
+function del(coll,id){if(!confirm('確定刪除？'))return;D[coll]=D[coll].filter(x=>x.id!==id);save();}
+
+// ---------- aggregate dated events ----------
+function allEvents(){
+  const ev=[];
+  D.citems.filter(x=>!x.done&&x.due).forEach(x=>ev.push({date:x.due,title:x.title,type:x.kind==='考試'?'exam':'course',done:x.done}));
+  D.miles.filter(x=>x.status!=='已完成'&&x.due).forEach(x=>ev.push({date:x.due,title:x.title,type:'research'}));
+  D.todos.filter(x=>!x.done&&x.due).forEach(x=>ev.push({date:x.due,title:x.title,type:'todo'}));
+  return ev;
+}
+
+// ---------- DASHBOARD ----------
+function renderDash(){
+  const ev=allEvents();
+  const t=iso(today());
+  const inWk=ev.filter(e=>{const n=daysLeft(e.date);return n>=0&&n<=7;});
+  const over=ev.filter(e=>daysLeft(e.date)<0);
+  document.getElementById('stats').innerHTML=[
+    ['課程',D.courses.length],['未完成作業/考試',D.citems.filter(x=>!x.done).length],
+    ['進行中里程碑',D.miles.filter(x=>x.status==='進行中').length],['未完成待辦',D.todos.filter(x=>!x.done).length]
+  ].map(s=>`<div class="stat"><div class="n">${s[1]}</div><div class="l">${s[0]}</div></div>`).join('');
+  // credits
+  const earned=D.courses.filter(c=>c.status==='已修畢').reduce((s,c)=>s+(+c.credits||0),0);
+  const prog=D.courses.filter(c=>c.status==='進行中').reduce((s,c)=>s+(+c.credits||0),0);
+  const goal=+D.settings.creditGoal||32;const remain=Math.max(0,goal-earned-prog);
+  document.getElementById('creditBar').innerHTML=`<div class="flex-between"><span>已修畢 <b>${earned}</b> · 進行中 ${prog} · 還需 <b>${remain}</b> 學分</span><span class="muted">畢業門檻 ${goal}</span></div>
+    <div class="progress"><i style="width:${Math.min(100,(earned+prog)/goal*100)}%"></i></div>
+    <div class="hint" style="margin-top:6px">中山電機碩士：畢業 32 學分（含書報討論 2 學分）＋ 完成學位論文與口試。進行中課程以淺色計入。</div>`;
+  const list=arr=>arr.length?arr.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>`<div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--line)">
+    <span><span class="tag t-${e.type}">${({course:'課程',exam:'考試',research:'研究',todo:'待辦'})[e.type]}</span> ${e.title}</span>
+    <span>${fmt(parse(e.date))} ${dueLabel(e.date)}</span></div>`).join(''):'<div class="empty">無</div>';
+  document.getElementById('today').innerHTML=list(ev.filter(e=>e.date===t));
+  document.getElementById('week').innerHTML=list(inWk.filter(e=>e.date!==t));
+  document.getElementById('overdue').innerHTML=list(over);
+}
+
+// ---------- CALENDAR ----------
+let calRef=today();
+function renderCal(){
+  const y=calRef.getFullYear(),m=calRef.getMonth();
+  document.getElementById('calTitle').textContent=`${y} 年 ${m+1} 月`;
+  const first=new Date(y,m,1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const ev=allEvents();const t=iso(today());
+  let html=['一','二','三','四','五','六','日'].map(h=>`<div class="h">${h}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);const di=iso(d);
+    const dayEv=ev.filter(e=>e.date===di);
+    html+=`<div class="day ${d.getMonth()!==m?'other':''} ${di===t?'today':''}">
+      <div>${d.getDate()}</div>${dayEv.slice(0,3).map(e=>{
+        const col={course:'#3b6ef5',exam:'#dc2626',research:'#7c3aed',todo:'#16a34a'}[e.type];
+        return `<span class="ev" style="background:${col}" title="${e.title}">${e.title}</span>`;}).join('')}
+      ${dayEv.length>3?`<span class="muted">+${dayEv.length-3}</span>`:''}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML=html;
+}
+function calMove(n){calRef.setMonth(calRef.getMonth()+n);renderCal();}
+function calToday(){calRef=today();renderCal();}
+
+// ---------- SETTINGS ----------
+function reqNotify(){if(!('Notification'in window)){document.getElementById('notifyState').textContent='此瀏覽器不支援通知';return;}
+  Notification.requestPermission().then(p=>{document.getElementById('notifyState').textContent=p==='granted'?' ✅ 已啟用':' 未授權';});}
+async function postChat(text){
+  const url=D.settings.chatHook;if(!url)return false;
+  try{await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});return true;}
+  catch(e){return false;}
+}
+async function testHook(){
+  D.settings.chatHook=document.getElementById('chatHook').value.trim();save();
+  const st=document.getElementById('hookState');st.textContent=' 傳送中…';
+  const ok=await postChat('✅ 碩士排程 App 測試訊息');
+  st.textContent=ok?' ✅ 已送出（請確認 Chat 空間是否收到）':' ❌ 送出失敗，可能是 CORS 或網址錯誤';
+}
+function checkReminders(){
+  const ev=allEvents().filter(e=>{const n=daysLeft(e.date);return n!==null&&n>=0&&n<=D.settings.leadDays;});
+  if(!ev.length)return;
+  const sentKey='msa_sent_'+iso(today());
+  if(localStorage.getItem(sentKey))return;
+  localStorage.setItem(sentKey,'1');
+  const msg=`📌 ${ev.length} 項即將到期：\n`+ev.map(e=>`• ${e.title}（${fmt(parse(e.date))}）`).join('\n');
+  if('Notification'in window&&Notification.permission==='granted')
+    new Notification('碩士排程提醒',{body:ev.map(e=>e.title).join('、')});
+  postChat(msg);
+}
+function exportICS(){
+  const ev=[];
+  D.citems.filter(x=>x.due).forEach(x=>ev.push([x.due,`${x.kind}：${x.title}`,x.course&&x.course!=='(無)'?x.course:'']));
+  D.miles.filter(x=>x.due).forEach(x=>ev.push([x.due,`研究里程碑：${x.title}`,x.phase||'']));
+  D.todos.filter(x=>x.due).forEach(x=>ev.push([x.due,`待辦：${x.title}`,x.cat||'']));
+  if(!ev.length){alert('沒有可匯出的日期項目');return;}
+  const dt=s=>s.replace(/-/g,'');
+  const esc=s=>(s||'').replace(/[,;\\]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//MasterSchedule//TW\r\nCALSCALE:GREGORIAN\r\n';
+  ev.forEach((e,i)=>{const end=new Date(parse(e[0]));end.setDate(end.getDate()+1);
+    ics+=`BEGIN:VEVENT\r\nUID:msa-${i}-${dt(e[0])}@local\r\nDTSTART;VALUE=DATE:${dt(e[0])}\r\nDTEND;VALUE=DATE:${dt(iso(end))}\r\nSUMMARY:${esc(e[1])}\r\nDESCRIPTION:${esc(e[2])}\r\nEND:VEVENT\r\n`;});
+  ics+='END:VCALENDAR';
+  const b=new Blob([ics],{type:'text/calendar'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='master_schedule.ics';a.click();
+}
+function exportData(){const b=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='master_schedule_backup.json';a.click();}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{D={...blank,...JSON.parse(r.result)};save();alert('匯入成功');}catch(x){alert('檔案格式錯誤');}};r.readAsText(f);}
+function clearAll(){localStorage.removeItem(KEY);D=structuredClone(blank);save();}
+
+// ---------- Google Drive sync ----------
+let driveToken=null,driveTokenClient=null,driveFileId=null,pushTimer=null;
+const DRIVE_FILE='master_schedule.json';
+function driveStatus(t){const e=document.getElementById('driveState');if(e)e.textContent=' '+t;}
+function gisReady(){return window.google&&google.accounts&&google.accounts.oauth2;}
+function connectDrive(){
+  const cid=document.getElementById('gClientId').value.trim();
+  if(!cid){driveStatus('請先填入 OAuth Client ID');return;}
+  D.settings.clientId=cid;localStorage.setItem(KEY,JSON.stringify(D));
+  if(!gisReady()){driveStatus('Google 元件尚未載入，請稍候再按一次');return;}
+  driveTokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:cid,
+    scope:'https://www.googleapis.com/auth/drive.appdata',
+    callback:resp=>{if(resp.error){driveStatus('授權失敗：'+resp.error);return;}driveToken=resp.access_token;afterAuth();}
+  });
+  driveStatus('開啟 Google 授權…');
+  driveTokenClient.requestAccessToken();
+}
+async function afterAuth(){
+  try{
+    driveStatus('同步中…');
+    await ensureFileId();
+    const remote=await driveDownload();
+    if(remote&&(remote._updatedAt||0)>(D._updatedAt||0)){
+      D={...blank,...remote,settings:{...blank.settings,...(remote.settings||{})}};
+      localStorage.setItem(KEY,JSON.stringify(D));renderAll();
+      driveStatus('✅ 已從雲端載入較新的資料');
+    }else{
+      await driveUpload();
+      driveStatus('✅ 已將本機資料同步到雲端');
+    }
+  }catch(e){driveStatus('同步發生錯誤：'+e.message);}
+}
+async function ensureFileId(){
+  const q=encodeURIComponent("name='"+DRIVE_FILE+"'");
+  const r=await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)&q='+q,{headers:{Authorization:'Bearer '+driveToken}});
+  const j=await r.json();driveFileId=(j.files&&j.files[0]&&j.files[0].id)||null;
+}
+async function driveDownload(){
+  if(!driveFileId)return null;
+  const r=await fetch('https://www.googleapis.com/drive/v3/files/'+driveFileId+'?alt=media',{headers:{Authorization:'Bearer '+driveToken}});
+  if(!r.ok)return null;try{return await r.json();}catch(e){return null;}
+}
+async function driveUpload(){
+  if(!driveToken)return;
+  const body=JSON.stringify(D);
+  if(!driveFileId){
+    const boundary='msa'+Date.now();
+    const meta={name:DRIVE_FILE,parents:['appDataFolder']};
+    const multipart='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
+      '\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+boundary+'--';
+    const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+      {method:'POST',headers:{Authorization:'Bearer '+driveToken,'Content-Type':'multipart/related; boundary='+boundary},body:multipart});
+    const j=await r.json();driveFileId=j.id;
+  }else{
+    await fetch('https://www.googleapis.com/upload/drive/v3/files/'+driveFileId+'?uploadType=media',
+      {method:'PATCH',headers:{Authorization:'Bearer '+driveToken,'Content-Type':'application/json'},body});
+  }
+}
+function schedulePush(){if(!driveToken)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{driveUpload().catch(()=>{});},1500);}
+
+// ---------- render all ----------
+function renderAll(){
+  renderDash();renderCourses();renderCItems();renderMiles();renderMeets();renderPapers();renderLogs();renderTodos();renderCal();
+  if(!document.getElementById('logDate').value)document.getElementById('logDate').value=iso(today());
+  document.getElementById('leadDays').value=D.settings.leadDays;
+  document.getElementById('creditGoal').value=D.settings.creditGoal||32;
+  document.getElementById('chatHook').value=D.settings.chatHook||'';
+  document.getElementById('gClientId').value=D.settings.clientId||'';
+}
+document.getElementById('leadDays').onchange=e=>{D.settings.leadDays=+e.target.value||0;save();};
+document.getElementById('creditGoal').onchange=e=>{D.settings.creditGoal=+e.target.value||32;save();};
+function tick(){const d=new Date();document.getElementById('clock').textContent=
+  d.toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'})+' '+d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});}
+setInterval(tick,1000);tick();
+renderAll();
+checkReminders();
+</script>
+</body>
+</html>
